@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 
 
 @dataclass(frozen=True)
@@ -35,10 +35,10 @@ def available_languages() -> list[Language]:
 
 def get_language(language_id: str) -> Language | None:
     """Look up an available language by id (None if unknown/not installed)."""
-    return next((l for l in available_languages() if l.id == language_id), None)
+    return next((lang for lang in available_languages() if lang.id == language_id), None)
 
 
-@lru_cache(maxsize=None)
+@cache
 def version_of(language: Language) -> str:
     """Interpreter version such as "3.12.3" ("" if it cannot be detected).
 

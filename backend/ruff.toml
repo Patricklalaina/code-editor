@@ -1,0 +1,8 @@
+# Ruff = fast linter. Run locally with `ruff check .` (same command as the CI).
+target-version = "py311"
+line-length = 100
+
+[lint]
+# E/F = pycodestyle + pyflakes (errors), I = import order,
+# B = likely bugs, UP = outdated syntax for the target Python.
+select = ["E", "F", "I", "B", "UP"]

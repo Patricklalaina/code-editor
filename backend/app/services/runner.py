@@ -83,7 +83,7 @@ async def _wait(proc: asyncio.subprocess.Process) -> bool:
     try:
         await asyncio.wait_for(proc.wait(), timeout=settings.run_timeout_seconds)
         return False
-    except asyncio.TimeoutError:
+    except TimeoutError:  # asyncio.TimeoutError is this same class since 3.11
         if hasattr(os, "killpg"):
             os.killpg(proc.pid, signal.SIGKILL)  # pid == pgid (new session)
         else:  # pragma: no cover (Windows)

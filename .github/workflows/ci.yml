@@ -1,0 +1,102 @@
+# Continuous Integration: runs on every pull request and on every push to main.
+#
+# Branch protection (see .github/rulesets/protect-main.json) makes the final
+# "CI passed" job mandatory, so nothing reaches main unless everything is green.
+name: CI
+
+on:
+  pull_request: # every pull request, whatever its target branch
+  push:
+    branches: [main] # post-merge safety net: main must always stay green
+  workflow_dispatch: # allows a manual run from the Actions tab
+
+# Least privilege: the CI only needs to read the code.
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the previous, now useless, run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # see every failing version, not only the first one
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the CI never needs to push
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Tests (pytest)
+        run: pytest
+
+  frontend:
+    name: Frontend (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc # single source of truth for the Node version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci # exact versions from package-lock.json
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Component size (max 25 lines)
+        run: npm run check:size
+
+      - name: Tests (Vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # Single aggregate check. Branch protection requires THIS job only, so the
+  # matrix above can change without editing the repository settings.
+  ci-passed:
+    name: CI passed
+    needs: [backend, frontend]
+    if: always() # must also run (and fail) when a needed job failed or was skipped
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || { echo "A required job did not succeed."; exit 1; }
+          done

@@ -34,6 +34,12 @@ En développement, Vite redirige `/api` vers `localhost:8000` (voir `frontend/vi
 
 ```
 ipfs-pad/
+├── .github/
+│   ├── workflows/ci.yml      # CI : lint, tests, build à chaque pull request
+│   ├── rulesets/             # règles de protection de main (versionnées)
+│   ├── dependabot.yml        # mises à jour automatiques des dépendances
+│   └── pull_request_template.md
+├── scripts/protect-main.sh   # applique les règles de protection sur GitHub
 ├── docker-compose.yml        # nœud IPFS (Kubo)
 ├── backend/
 │   ├── app/
@@ -75,7 +81,7 @@ ipfs-pad/
 
 ```bash
 # Backend
-cd backend && pytest
+cd backend && ruff check . && pytest
 
 # Frontend
 cd frontend
@@ -84,6 +90,53 @@ npm test              # Vitest
 npm run check:size    # 25 lignes max par composant
 npm run build         # build de production
 ```
+
+## CI et workflow Git (GitHub Actions)
+
+Tout est décrit dans le dépôt (Git = source de vérité) : le pipeline, les règles de la branche `main` et les mises à jour de dépendances.
+
+**Le principe :** personne ne pousse sur `main`. On travaille sur une branche, on ouvre une pull request, le CI s'exécute, et seule une PR verte peut être fusionnée (squash).
+
+```
+branche ──► pull request ──► CI (backend + frontend) ──► « CI passed » ✅ ──► merge (squash) ──► main
+```
+
+### Ce que fait le CI (`.github/workflows/ci.yml`)
+
+Il se déclenche à chaque **pull request**, à chaque push sur `main` et manuellement (onglet Actions).
+
+| Job                  | Étapes                                                          |
+| -------------------- | --------------------------------------------------------------- |
+| Backend (3.11, 3.13) | `ruff check` → `pytest`                                         |
+| Frontend (Node 22)   | `npm ci` → ESLint → taille des composants → Vitest → build      |
+| **CI passed**        | Résume les jobs : c'est **le seul check exigé** pour fusionner  |
+
+Les runs obsolètes d'une même PR sont annulés, les permissions sont réduites à la lecture, et les dépendances sont mises en cache. La version de Node vient de `frontend/.nvmrc`.
+
+### Protéger `main` (une seule fois)
+
+Les règles d'un dépôt vivent dans les réglages GitHub, pas dans l'arborescence Git : le fichier `.github/rulesets/protect-main.json` doit donc être appliqué une fois.
+
+```bash
+gh auth login                                # si ce n'est pas déjà fait
+scripts/protect-main.sh OWNER/REPO           # seul : 0 relecture requise
+scripts/protect-main.sh OWNER/REPO 1         # en équipe : 1 relecture requise
+```
+
+Le script est rejouable : il met à jour la règle si elle existe déjà. Autre option : importer le JSON dans *Settings → Rules → Rulesets → New ruleset → Import a ruleset*.
+
+Règles appliquées sur `main` :
+
+- pull request obligatoire (plus de push direct), merge en **squash** uniquement ;
+- check **CI passed** obligatoire, branche à jour avant fusion ;
+- conversations de relecture résolues, approbations périmées annulées à chaque nouveau commit ;
+- pas de force-push, pas de suppression, historique linéaire.
+
+> **Travail en solo :** gardez `0` relecture, car GitHub interdit d'approuver sa propre PR : avec `1`, vous ne pourriez plus rien fusionner. Les rulesets sur dépôt privé demandent un plan GitHub Pro/Team ou supérieur.
+
+### Dépendances
+
+Dependabot (`.github/dependabot.yml`) ouvre chaque semaine des PR pour les actions GitHub, `npm` et `pip` ; elles passent par le même CI que tout le reste.
 
 ## Ajouter un langage
 

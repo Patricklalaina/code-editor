@@ -1,3 +1,4 @@
 # Development / test dependencies (installs the runtime ones too).
 -r requirements.txt
 pytest>=8.0
+ruff>=0.6
