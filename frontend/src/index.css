@@ -1,0 +1,21 @@
+/* Tailwind v4: one import, design tokens declared in CSS with @theme. */
+@import "tailwindcss";
+
+/* Design tokens -> Tailwind utilities (bg-card, text-muted, border-line…). */
+@theme {
+  --color-page: #0a0c11; /* app background */
+  --color-card: #0e1117; /* panels */
+  --color-field: #0b0e14; /* inputs and code fields */
+  --color-line: #1f2430; /* borders and dividers */
+  --color-ink: #e8ebf4; /* main text */
+  --color-muted: #7b849a; /* secondary text */
+  --color-accent: #6366f1; /* brand / primary actions */
+  --color-run: #22c55e; /* Run button */
+  --color-ok: #4ade80; /* success text */
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, Consolas, monospace;
+}
+
+body {
+  @apply bg-page font-sans text-ink antialiased;
+}

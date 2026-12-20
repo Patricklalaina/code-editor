@@ -1,0 +1,19 @@
+# Local IPFS node (Kubo) used by the backend to publish runs.
+# Start it with:  docker compose up -d
+services:
+  ipfs:
+    image: ipfs/kubo:latest
+    restart: unless-stopped
+    ports:
+      # RPC API: bound to localhost ONLY. It can add/remove content and
+      # must never be exposed to the internet.
+      - "127.0.0.1:5001:5001"
+      # Optional local gateway to read content back.
+      - "127.0.0.1:8080:8080"
+      # P2P swarm port: needed to exchange data with the IPFS network.
+      - "4001:4001"
+    volumes:
+      - ipfs-data:/data/ipfs # keeps pinned content across restarts
+
+volumes:
+  ipfs-data:
